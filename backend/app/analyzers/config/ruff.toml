@@ -1,0 +1,27 @@
+# CodeSentinel's own Ruff configuration: unused code + a few code-smell rules.
+# Security rules are intentionally NOT enabled here (Semgrep and Bandit cover them).
+target-version = "py312"
+
+[lint]
+select = [
+  "F401",    # unused import
+  "F811",    # redefinition of unused name
+  "F841",    # unused local variable
+  "E722",    # bare except
+  "B006",    # mutable default argument
+  "B904",    # raise ... from ... inside except
+  "C901",    # function too complex
+  "PLR0911", # too many return statements
+  "PLR0912", # too many branches
+  "PLR0913", # too many arguments
+  "PLR0915", # too many statements
+]
+
+[lint.mccabe]
+max-complexity = 12
+
+[lint.pylint]
+max-args = 7
+max-branches = 15
+max-returns = 8
+max-statements = 60

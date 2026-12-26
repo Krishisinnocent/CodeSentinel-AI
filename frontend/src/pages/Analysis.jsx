@@ -1,0 +1,393 @@
+import {
+  Activity,
+  ArrowLeft,
+  BrainCircuit,
+  Check,
+  ChevronDown,
+  Clock3,
+  Code2,
+  FileCode2,
+  FolderSearch,
+  GitBranch,
+  Loader2,
+  Menu,
+  Pause,
+  Play,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api, timeAgo } from "../lib/api";
+import AIReview from "./AIReview";
+
+
+
+export default function AnalysisPage() {
+
+  const {id} = useParams();
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  const [analysis, setAnalysis] = useState(null);
+  const [repo, setRepo] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Load the analysis, then poll every 3s until it reaches a final status
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    setLoading(true);
+    setError("");
+
+    async function poll() {
+      try {
+        const a = await api.getAnalysis(id);
+        if (cancelled) return;
+        setAnalysis(a);
+        if (!["completed", "failed", "cancelled"].includes(a.status)) {
+          timer = setTimeout(poll, 3000);
+        }
+        return a;
+      } catch (e) {
+        if (!cancelled) setError(e.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    poll().then(async (a) => {
+      if (!a || cancelled) return;
+      try {
+        const r = await api.getRepository(a.repository_id);
+        if (!cancelled) setRepo(r);
+      } catch {
+        /* repo details are optional for rendering */
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#05070a] text-sm text-gray-500">
+        Loading analysis...
+      </div>
+    );
+  }
+
+  if (error || !analysis) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#05070a] text-white">
+        <p className="text-lg font-semibold">Analysis not found</p>
+        {error && <p className="mt-2 text-xs text-gray-500">{error}</p>}
+        <Link to="/repositories" className="mt-4 text-sm text-cyan-400">
+          Back to repositories
+        </Link>
+      </div>
+    );
+  }
+
+  const isActive = !["completed", "failed", "cancelled"].includes(analysis.status);
+
+  return (
+    <div className="min-h-screen bg-[#05070a] text-white">
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <button
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/[0.07] bg-[#070a0e] transition-transform duration-300 lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-20 items-center justify-between border-b border-white/[0.07] px-6">
+          <Link to="/" className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10">
+              <ShieldCheck className="h-5 w-5 text-cyan-400" />
+            </div>
+
+            <span className="font-semibold tracking-tight">
+              Code<span className="text-cyan-400">Sentinel</span>
+            </span>
+          </Link>
+
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="rounded-lg p-2 text-gray-500 hover:bg-white/5 hover:text-white lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-4 py-6">
+          <NavSection title="Overview">
+            <SidebarItem
+              icon={<Activity />}
+              label="Dashboard"
+              href="/dashboard"
+            />
+          </NavSection>
+
+          <NavSection title="Workspace">
+            <SidebarItem
+              icon={<FolderSearch />}
+              label="Repositories"
+              href="/repositories"
+            />
+
+            <SidebarItem
+              icon={<Activity />}
+              label="Analyses"
+              active
+              href={`/analysis/${id}`}
+            />
+
+            <SidebarItem
+              icon={<ShieldCheck />}
+              label="Findings"
+              href="/findings"
+            />
+
+            <SidebarItem
+              icon={<FileCode2 />}
+              label="Reports"
+              href="/reports"
+            />
+          </NavSection>
+
+          <NavSection title="System">
+            <SidebarItem
+              icon={<Settings />}
+              label="Settings"
+              href="/settings"
+            />
+          </NavSection>
+        </nav>
+
+        <div className="border-t border-white/[0.07] p-4">
+          <div className="rounded-xl border border-white/[0.07] bg-white/2.5 p-4">
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-400/10">
+                <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
+              </div>
+
+              <div>
+                <p className="text-xs font-medium">AI Engine</p>
+                <p className="text-[10px] text-emerald-400">
+                  ● Operational
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <div className="lg:pl-64">
+        {/* Topbar */}
+        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-white/[0.07] bg-[#05070a]/80 px-5 backdrop-blur-xl sm:px-8">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg border border-white/[0.07] p-2 text-gray-400 hover:text-white lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <div className="hidden items-center gap-2 rounded-lg border border-white/[0.07] bg-white/2 px-3 py-2 md:flex">
+              <Search className="h-4 w-4 text-gray-600" />
+              <span className="text-xs text-gray-600">
+                Search projects...
+              </span>
+            </div>
+
+            <span className="text-sm font-medium md:hidden">
+              Analysis
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/5 px-3 py-1.5 sm:flex">
+              <span className={`h-1.5 w-1.5 rounded-full bg-cyan-400 ${isActive ? "animate-pulse" : ""}`} />
+              <span className="text-[10px] text-cyan-300">
+                Analysis {analysis.status} {isActive && <button className="ml-3 text-red-400" onClick={async()=>{try{await api.cancelAnalysis(analysis.id);window.location.reload()}catch(e){alert(e.message)}}}>Cancel</button>}
+              </span>
+            </div>
+
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-cyan-400 to-blue-500 text-xs font-bold text-black">
+              D
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <main className="relative overflow-hidden px-5 py-8 sm:px-8 lg:px-10">
+          <div className="pointer-events-none absolute right-0 top-0 h-125 w-125 rounded-full bg-cyan-500/[0.035] blur-[120px]" />
+
+          <div className="relative mx-auto max-w-362.5">
+            {/* Back */}
+            <Link
+              to="/repositories"
+              className="mb-7 flex w-fit items-center gap-2 text-xs text-gray-600 transition hover:text-gray-300"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to repositories
+            </Link>
+
+            {/* Header */}
+            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+              <div>
+                <div className="mb-3 flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-400/10">
+                    <BrainCircuit className="h-4 w-4 text-cyan-400" />
+                  </div>
+
+                  <span className="text-[10px] uppercase tracking-[0.18em] text-cyan-400">
+                    AI engineering audit
+                  </span>
+                </div>
+
+                <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                  Analyzing{" "}
+                  <span className="text-cyan-400">
+                    {repo ? repo.name : `Repository #${analysis.repository_id}`}
+                  </span>
+                </h1>
+
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-600">
+                  <span className="flex items-center gap-1.5">
+                    <GitBranch className="h-3.5 w-3.5" />
+                    {repo ? repo.branch : "—"}
+                  </span>
+
+                  <span>•</span>
+
+                  <span>{repo?.language || "Unknown language"}</span>
+
+                  <span>•</span>
+
+                  <span>
+                    {analysis.started_at
+                      ? `Started ${timeAgo(analysis.started_at)}`
+                      : `Status: ${analysis.status}`}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setPaused(!paused)}
+                className="flex w-fit items-center gap-2 rounded-xl border border-white/8 bg-white/2.5 px-4 py-2.5 text-xs font-medium text-gray-300 transition hover:bg-white/5 hover:text-white"
+              >
+                {paused ? (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    Resume analysis
+                  </>
+                ) : (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    Pause analysis
+                  </>
+                )}
+              </button>
+            </div>
+
+            <AnalysisResults analysis={analysis} />
+
+          {/* AI Review - available only after analysis completes */}
+          {analysis?.status === "completed" && (
+          <AIReview analysisId={analysis.id} />
+          )}
+            {/* Footer */}
+
+            
+            <div className="mt-5 flex flex-col gap-3 border-t border-white/6 pt-5 text-[10px] text-gray-600 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
+                Status: {analysis.status}
+              </div>
+
+              <span>Analysis ID: #{analysis.id}</span>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+/* ================= COMPONENTS ================= */
+
+function NavSection({ title, children }) {
+  return (
+    <div className="mb-7">
+      <p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-gray-700">
+        {title}
+      </p>
+
+      <div className="space-y-1">{children}</div>
+    </div>
+  );
+}
+
+function SidebarItem({ icon, label, active = false, href }) {
+  return (
+    <Link
+      to={href}
+      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs transition ${
+        active
+          ? "bg-cyan-400/10 text-cyan-300"
+          : "text-gray-500 hover:bg-white/4 hover:text-gray-200"
+      }`}
+    >
+      <span className="[&_svg]:h-4 [&_svg]:w-4">
+        {icon}
+      </span>
+
+      {label}
+    </Link>
+  );
+}
+
+function LogLine({ time, type, text }) {
+  return (
+    <div className="flex gap-3">
+      <span className="text-gray-700">{time}</span>
+
+      <span
+        className={
+          type === "success"
+            ? "text-emerald-400"
+            : "text-cyan-400"
+        }
+      >
+        {type === "success" ? "✓" : "→"}
+      </span>
+
+      <span className="text-gray-500">{text}</span>
+    </div>
+  );
+}
+
+function AnalysisResults({analysis}) {
+  const [data,setData]=useState({}); const [error,setError]=useState('');
+  useEffect(()=>{let active=true; api.getStructure(analysis.id).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[analysis.id,analysis.status]);
+  return <div className="cs-card rounded-2xl p-6 space-y-5"><h2>Analysis results</h2><p>Status: {analysis.status}</p>{analysis.error_message&&<p>{analysis.error_message}</p>}{error&&<p>{error}</p>}<Link className="text-cyan-400" to={`/findings?analysis=${analysis.id}`}>View findings and specialist agents</Link><h3>Analyzer status</h3>{Object.entries(data.tools||{}).map(([k,v])=><p key={k}>{k}: {v}</p>)}<h3>Language detection</h3><pre>{JSON.stringify(data['tree-sitter']?.languages||{},null,2)}</pre><h3>Repository structure and complexity</h3>{(data['tree-sitter']?.files||[]).map(f=><details key={f.file}><summary>{f.file}</summary><pre className="overflow-auto text-xs">{JSON.stringify(f,null,2)}</pre></details>)}<h3>Dependencies</h3><pre className="overflow-auto text-xs">{JSON.stringify(data.dependencies?.inventory||[],null,2)}</pre></div>
+}

@@ -1,0 +1,1 @@
+export default [{files:['**/*.js','**/*.jsx'], languageOptions:{ecmaVersion:'latest',sourceType:'module',parserOptions:{ecmaFeatures:{jsx:true}}},rules:{'no-unused-vars':'warn','no-eval':'error','no-debugger':'warn','no-unreachable':'error','no-dupe-keys':'error','eqeqeq':'warn'}}];
